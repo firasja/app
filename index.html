@@ -24,9 +24,9 @@
         if (name === 'withFailureHandler') return function (h) { return runner(ok, h, user); };
         if (name === 'withUserObject') return function (o) { return runner(ok, bad, o); };
         return function () {
-          var args = Array.prototype.slice.call(arguments);
-          fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: name, args: args }) })
-            .then(function (r) { return r.json(); })
+          var args = Array.prototype.slice.call(arguments), pre = window.__wgPre;
+          var call = (pre && name === 'getData' && args[0] === pre.key) ? (window.__wgPre = null, pre.p) : fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: name, args: args }) }).then(function (r) { return r.json(); });
+          call
             .then(function (d) { if (d.ok) { if (ok) ok(d.v, user); } else { var e = new Error(d.err); if (bad) bad(e, user); else console.error(e); } })
             .catch(function () { var e = new Error('Network problem. Check your internet and try again.'); if (bad) bad(e, user); else console.error(e); });
         };
@@ -35,6 +35,11 @@
     window.google = { script: { run: runner(null, null, undefined) } };
   }
   var q = location.search.replace(/^\?/, '');
+  /* Start loading the person's data at the same time as the page, so the first open waits once, not twice. */
+  try {
+    var sp = new URLSearchParams(location.search), k = sp.get('k') || '', tok = k && localStorage.getItem('wg_' + k.slice(0, 8));
+    if (k && tok && !sp.get('view') && !sp.get('c')) window.__wgPre = { key: k + '.' + tok, p: fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'getData', args: [k + '.' + tok] }) }).then(function (r) { return r.json(); }) };
+  } catch (e) { }
   var store = 'wg_shell_' + q;
   function show(d) {
     var h = String(d.html), tag = '<script>(' + shim.toString() + ')(' + JSON.stringify(API) + ');<\/script>';
