@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Waggitha</title>
+<style>html,body{margin:0;height:100%;background:#131E3E;color:#F5F0E8;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+#l{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;letter-spacing:.3em;font-size:15px}
+#l small{letter-spacing:0;opacity:.6;font-size:13px}</style>
+</head>
+<body>
+<div id="l">WAGGITHA<small id="m">Loading…</small></div>
+<script>
+/* Waggitha app front end. The page HTML and all data come from the Waggitha Apps Script web app;
+   this file only loads it and passes calls through, so there is no Google banner or frame. No keys live here. */
+(function () {
+  var API = 'https://script.google.com/macros/s/AKfycbxUDbMPGrER7QuMdR80OObjL36SjMUyfmj80kvMUe9qh13AeEC02cakjL7hdmE8rZMe/exec';
+  function shim(API) {
+    function runner(ok, bad, user) {
+      return new Proxy({}, { get: function (_, name) {
+        if (name === 'withSuccessHandler') return function (h) { return runner(h, bad, user); };
+        if (name === 'withFailureHandler') return function (h) { return runner(ok, h, user); };
+        if (name === 'withUserObject') return function (o) { return runner(ok, bad, o); };
+        return function () {
+          var args = Array.prototype.slice.call(arguments);
+          fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: name, args: args }) })
+            .then(function (r) { return r.json(); })
+            .then(function (d) { if (d.ok) { if (ok) ok(d.v, user); } else { var e = new Error(d.err); if (bad) bad(e, user); else console.error(e); } })
+            .catch(function () { var e = new Error('Network problem. Check your internet and try again.'); if (bad) bad(e, user); else console.error(e); });
+        };
+      } });
+    }
+    window.google = { script: { run: runner(null, null, undefined) } };
+  }
+  var q = location.search.replace(/^\?/, '');
+  var store = 'wg_shell_' + q;
+  function show(d) {
+    var h = String(d.html), tag = '<script>(' + shim.toString() + ')(' + JSON.stringify(API) + ');<\/script>';
+    h = /<head[^>]*>/i.test(h) ? h.replace(/<head[^>]*>/i, function (m) { return m + tag; }) : tag + h;
+    document.open(); document.write(h); document.close();
+    if (d.title) document.title = d.title;
+  }
+  var cached = null;
+  try { cached = JSON.parse(localStorage.getItem(store) || 'null'); } catch (e) { }
+  var fresh = fetch(API + '?' + (q ? q + '&' : '') + 'shell=1').then(function (r) { return r.json(); });
+  if (cached && cached.html) {
+    show(cached);
+    fresh.then(function (d) { try { if (d.ok) localStorage.setItem(store, JSON.stringify(d)); else localStorage.removeItem(store); } catch (e) { } }).catch(function () { });
+  } else {
+    fresh.then(function (d) {
+      if (!d.ok) { document.getElementById('m').textContent = d.err || 'This link is not valid.'; return; }
+      try { localStorage.setItem(store, JSON.stringify(d)); } catch (e) { }
+      show(d);
+    }).catch(function () { document.getElementById('m').textContent = 'Could not load. Check your internet and refresh.'; });
+  }
+})();
+</script>
+</body>
+</html>
