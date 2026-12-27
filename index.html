@@ -51,7 +51,8 @@
   try { cached = JSON.parse(localStorage.getItem(store) || 'null'); } catch (e) { }
   var fresh = fetch(API + '?' + (q ? q + '&' : '') + 'shell=1').then(function (r) { return r.json(); });
   if (cached && cached.html) {
-    show(cached);
+    /* Wait until this small page has finished parsing: document.open() during parsing appends instead of replacing. */
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { show(cached); }); else show(cached);
     fresh.then(function (d) { try { if (d.ok) localStorage.setItem(store, JSON.stringify(d)); else localStorage.removeItem(store); } catch (e) { } }).catch(function () { });
   } else {
     fresh.then(function (d) {
